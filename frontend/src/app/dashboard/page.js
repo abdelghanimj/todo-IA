@@ -4,16 +4,29 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
 import Link from "next/link";
+import TodoList from "../(task)/addTask/TodoList/page";
 
 export default function Dashboard() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [isAuth, setIsAuth] = useState(false);
-
+const [tasks, setTasks] = useState([]);
 
   // Check ila user logged in (JWT f localStorage)
   useEffect(() => {
     const token = localStorage.getItem("token");
+    fetch("http://localhost:8000/api/tasks", {
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem("token")}`,
+        Accept: "application/json",
+      },
+    })
+      .then(res => res.json())
+      .then(data => {
+        console.log("Tasks:", data); // 👈 باش تشوف واش جاو مزيان
+        setTasks(data);
+      })
+      .catch(err => console.error(err));
     if (!token) {
       router.push("/");
       return;
@@ -105,35 +118,34 @@ export default function Dashboard() {
                 Add Task
              </button>
           </Link>
-          <table className="w-full text-left">
-            <thead>
-              <tr className="border-b">
-                <th className="py-2">Task</th>
-                <th>Status</th>
-                <th>Date</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr className="border-b">
-                <td className="py-2">Create project</td>
-                <td className="text-green-500">Done</td>
-                <td>Today</td>
-              </tr>
-              <tr className="border-b">
-                <td className="py-2">Fix bugs</td>
-                <td className="text-yellow-500">Pending</td>
-                <td>Yesterday</td>
-              </tr>
-              <tr>
-                <td className="py-2">Deploy app</td>
-                <td className="text-red-500">Failed</td>
-                <td>2 days ago</td>
-              </tr>
-            </tbody>
-          </table>
+          <div className="bg-white p-6 rounded-lg shadow-md">
+      <table className="w-full text-left">
+        <thead>
+          <tr className="border-b text-gray-700">
+            <th className="py-2">Task</th>
+            <th>Status</th>
+            <th>Date</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {tasks.length > 0 ? (
+            tasks.map(task => (
+              <TodoList key={task.id} task={task} />
+            ))
+          ) : (
+            <tr>
+              <td colSpan="3" className="text-center py-4 text-gray-500">
+                No tasks found.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
         </div>
 
       </div>
+    </div>
     </div>
   );
 }
