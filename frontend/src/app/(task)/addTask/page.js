@@ -11,51 +11,57 @@ export default function AddTask() {
   const router = useRouter();
 
   const handleSubmit = async (e) => {
-  e.preventDefault();
+    e.preventDefault();
 
-  if (!title) {
-    toast.error("Title is required ❗");
-    return;
-  }
+    if (!title) {
+      toast.error("Title is required ❗");
+      return;
+    }
 
-  setLoading(true);
+    setLoading(true);
 
-  try {
-    // 🔹 AI
-    const aiRes = await fetch("/api/ai", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ title }),
-    });
+    try {
+      // 🔹 Call AI API
+      const aiRes = await fetch("/api/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title }),
+      });
 
-    const aiData = await aiRes.json();
+      const aiData = await aiRes.json();
+      console.log("📌 AI returned:", aiData);
 
-    // 🔹 Laravel API
-    await apiFetch("/tasks", {
-      method: "POST",
-      body: JSON.stringify({
-        title: title,
-        completed: aiData.completed,
-      }),
-    });
+      // 🔹 Notify if fallback used
+      if (aiData.error) {
+        toast(
+          `AI fallback used: ${aiData.error}`,
+          { icon: "⚠️" }
+        );
+      }
 
-    toast.success("Task added successfully ✅");
+      // 🔹 Save task to backend
+      await apiFetch("/tasks", {
+        method: "POST",
+        body: JSON.stringify({
+          title,
+          completed: aiData.completed || false,
+        }),
+      });
 
-    setTitle("");
+      toast.success("Task added successfully ✅");
+      setTitle("");
 
-    setTimeout(() => {
-      router.push("/dashboard");
-    }, 1000);
+      setTimeout(() => {
+        router.push("/dashboard");
+      }, 1000);
 
-  } catch (error) {
-    console.error(error);
-    toast.error("Something went wrong ❌");
-  } finally {
-    setLoading(false);
-  }
-};
+    } catch (err) {
+      console.error("Frontend error:", err);
+      toast.error("Something went wrong ❌");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="flex items-center justify-center min-h-screen bg-gray-100">

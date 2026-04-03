@@ -1,16 +1,19 @@
-'use client';
+"use client";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import Link from "next/link";
 import TodoList from "../(task)/TodoList/page";
-import { apiFetch } from "../services/api";
+import { apiFetch } from "../../app/services/api";
 
 export default function Dashboard() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [tasks, setTasks] = useState([]);
+  const [user, setUser] = useState(null);
+  const [isEditing, setIsEditing] = useState(false); // ✅ state Edit mode
+  const [formData, setFormData] = useState({ name: "", email: "" });
 
   useEffect(() => {
     const token = localStorage.getItem("token");
@@ -19,11 +22,15 @@ export default function Dashboard() {
       return;
     }
 
-    const fetchTasks = async () => {
+    const fetchData = async () => {
       try {
-        const data = await apiFetch("/tasks");
-        setTasks(data);
-        
+        const tasksData = await apiFetch("/tasks");
+        setTasks(tasksData);
+
+        const userData = await apiFetch("/profile"); // API profile
+        setUser(userData);
+        setFormData({ name: userData.name, email: userData.email }); // init form
+
       } catch (err) {
         console.error(err);
       } finally {
@@ -31,16 +38,14 @@ export default function Dashboard() {
       }
     };
 
-    fetchTasks();
+    fetchData();
   }, [router]);
 
   const handleLogout = async () => {
     const token = localStorage.getItem("token");
     try {
       if (token) {
-        await apiFetch("/logout", {
-          method: "POST",
-        });
+        await apiFetch("/logout", { method: "POST" });
       }
     } catch (err) {
       console.log("Ignore error");
@@ -49,7 +54,27 @@ export default function Dashboard() {
     router.push("/");
   };
 
-  // Loader while checking token/API
+  // Update form handlers
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleSave = async () => {
+  try {
+    const updatedUser = await apiFetch("/settings", {
+      method: "PUT",
+      body: JSON.stringify(formData),
+    });
+    setUser(updatedUser.user); // ➡ حيت response فيها { message, user }
+    setIsEditing(false);
+    alert(updatedUser.message); // ✅ feedback
+  } catch (err) {
+    console.error(err);
+    alert("Failed to update profile");
+  }
+};
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -84,12 +109,65 @@ export default function Dashboard() {
 
           <div className="bg-white p-6 rounded-lg shadow hover:shadow-lg transition">
             <h3 className="text-lg font-semibold mb-2">Profile</h3>
-            <p className="text-gray-500">{tasks.user_id}</p>
+            {user ? (
+              <p className="text-gray-500">
+                Name: {user.name} <br />
+                Email: {user.email}
+              </p>
+            ) : (
+              <p className="text-gray-500">Loading profile...</p>
+            )}
           </div>
 
           <div className="bg-white p-6 rounded-lg shadow hover:shadow-lg transition">
             <h3 className="text-lg font-semibold mb-2">Settings</h3>
-            <p className="text-gray-500">Customize your app</p>
+
+            {/* Edit / View */}
+            {isEditing ? (
+              <div className="space-y-3">
+                <input
+                  type="text"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleChange}
+                  placeholder="Name"
+                  className="w-full px-3 py-2 border rounded-md outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <input
+                  type="email"
+                  name="email"
+                  value={formData.email}
+                  onChange={handleChange}
+                  placeholder="Email"
+                  className="w-full px-3 py-2 border rounded-md outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <button
+                  onClick={handleSave}
+                  className="bg-green-500 text-white px-4 py-2 rounded-md hover:bg-green-600 transition"
+                >
+                  Save
+                </button>
+                <button
+                  onClick={() => setIsEditing(false)}
+                  className="bg-gray-300 text-black px-4 py-2 rounded-md hover:bg-gray-400 transition"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <div className="flex justify-between items-center">
+                <p className="text-gray-500">
+                  Name: {user.name} <br />
+                  Email: {user.email}
+                </p>
+                <button
+                  onClick={() => setIsEditing(true)}
+                  className="bg-blue-500 text-white px-3 py-1 rounded-md hover:bg-blue-600 transition"
+                >
+                  Edit
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -114,7 +192,7 @@ export default function Dashboard() {
               </thead>
               <tbody>
                 {tasks.length > 0 ? (
-                  tasks.map(task => <TodoList key={task.id} task={task} />)
+                  tasks.map((task) => <TodoList key={task.id} task={task} />)
                 ) : (
                   <tr>
                     <td colSpan="4" className="text-center py-4 text-gray-500">
