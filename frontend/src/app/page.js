@@ -5,12 +5,16 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 export default function LoginPage() {
-  const router = useRouter(); // ✅ useRouter pour client-side navigation
+  const router = useRouter();
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const token = localStorage.getItem("token");
+
     if (token) {
-      router.push("/dashboard"); // ✅ redirection côté client
+      router.push("/dashboard");
+    } else {
+      setLoading(false);
     }
   }, [router]);
 
@@ -33,19 +37,21 @@ export default function LoginPage() {
         { headers: { Accept: "application/json" } }
       );
 
-      // Stocker le token pour les futures requêtes
       localStorage.setItem("token", response.data.access_token);
 
-      alert("Logged in successfully!");
-      router.push("/dashboard"); // ✅ redirect après login
+      router.push("/dashboard");
     } catch (error) {
-      console.error("Login failed:", error.response?.data || error);
       alert(error.response?.data?.message || "Login failed");
     }
   };
 
+  if (loading) {
+    return <div>Loading...</div>;
+  }
+
   return (
-    <div className="flex items-center justify-center min-h-screen bg-gray-100">
+    // form ديالك هنا (بلا تغيير)
+     <div className="flex items-center justify-center min-h-screen bg-gray-100">
       <div className="bg-white p-8 rounded-lg shadow-lg w-full max-w-md">
         <h2 className="text-2xl font-bold text-center mb-6">Login</h2>
 

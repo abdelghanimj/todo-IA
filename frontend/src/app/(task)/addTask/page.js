@@ -1,53 +1,61 @@
 'use client';
 
 import { useState } from "react";
-import axios from "axios";
 import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
+import { apiFetch } from "@/app/services/api";
 
 export default function AddTask() {
   const [title, setTitle] = useState("");
+  const [loading, setLoading] = useState(false);
   const router = useRouter();
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
+  e.preventDefault();
 
-    try {
-      // 1️⃣ Call AI
-      const aiRes = await fetch("/api/ai", {
-        method: "POST",
-        body: JSON.stringify({ title }),
-      });
+  if (!title) {
+    toast.error("Title is required ❗");
+    return;
+  }
 
-      const aiData = await aiRes.json();
-      console.log("AI result:", aiData);
+  setLoading(true);
 
-      // 2️⃣ Send to Laravel
-      const token = localStorage.getItem("token");
+  try {
+    // 🔹 AI
+    const aiRes = await fetch("/api/ai", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ title }),
+    });
 
-      const response = await axios.post(
-        "http://localhost:8000/api/tasks",
-        {
-          title: title,
-          completed: aiData.completed, // من AI
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/json",
-          },
-        }
-      );
+    const aiData = await aiRes.json();
 
-      console.log("Task saved:", response.data);
-      alert("Task added successfully!");
+    // 🔹 Laravel API
+    await apiFetch("/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        title: title,
+        completed: aiData.completed,
+      }),
+    });
 
-      setTitle("");
-      router.push("/dashboard"); // رجع لل dashboard
-    } catch (error) {
-      console.error(error);
-      alert("Error adding task");
-    }
-  };
+    toast.success("Task added successfully ✅");
+
+    setTitle("");
+
+    setTimeout(() => {
+      router.push("/dashboard");
+    }, 1000);
+
+  } catch (error) {
+    console.error(error);
+    toast.error("Something went wrong ❌");
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <div className="flex items-center justify-center min-h-screen bg-gray-100">
@@ -67,8 +75,15 @@ export default function AddTask() {
           className="w-full border p-2 rounded mb-4"
         />
 
-        <button className="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700">
-          Add Task
+        <button
+          disabled={loading}
+          className={`w-full py-2 rounded text-white transition ${
+            loading
+              ? "bg-gray-400 cursor-not-allowed"
+              : "bg-blue-600 hover:bg-blue-700"
+          }`}
+        >
+          {loading ? "Adding..." : "Add Task"}
         </button>
       </form>
     </div>
